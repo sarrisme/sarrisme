@@ -54,6 +54,7 @@ python -m suivi_prix.main --essai
 | Moon Boot | ✅ | ✅ | indiquer aussi `couleur` |
 | Surprise Paris | ✅ | ✅ | |
 | Polène | ✅ | ✅ (stock du sac) | pas de taille à indiquer |
+| Trench & Coat | ✅ | ✅ | |
 | Bobbies | ❌ | ❌ | site protégé contre les robots (Cloudflare) |
 | Balzac | ❌ | ❌ | site protégé contre les robots (Cloudflare) |
 | Sézane | ❌ | ❌ | site protégé contre les robots (DataDome) |
@@ -66,7 +67,7 @@ Pour les sites protégés, le script m'envoie l'alerte ⚠️ au bout de 3 éche
 
 ## Comment les prix sont lus
 
-1. Pour les boutiques Shopify (Moon Boot, Polène, Surprise Paris), le script lit le JSON du produit, qui donne chaque taille et sa disponibilité.
+1. Pour les boutiques Shopify (Moon Boot, Polène, Surprise Paris, Trench & Coat), le script lit le JSON du produit, qui donne chaque taille et sa disponibilité.
 2. Pour Maje et Claudie Pierlot, il lit l'adresse « Product-Variation » du site, qui donne le stock de chaque taille.
 3. Sinon, il lit les données schema.org que les sites publient pour Google Shopping, complétées par la liste des tailles de la page (ba&sh).
 4. En dernier recours, il lit la balise meta du prix, qui ne donne pas les tailles.
