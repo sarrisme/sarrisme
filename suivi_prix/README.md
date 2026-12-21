@@ -44,10 +44,29 @@ pip install -r suivi_prix/requirements.txt
 python -m suivi_prix.main --essai
 ```
 
+## Sites compatibles (testés le 21/12/2026)
+
+| Marque | Prix | Stock par taille | Remarque |
+|---|---|---|---|
+| Maje (fr.maje.com) | ✅ | ✅ | |
+| Claudie Pierlot (fr.claudiepierlot.com) | ✅ | ✅ | |
+| ba&sh (ba-sh.com/fr/fr) | ✅ | ✅ | |
+| Moon Boot | ✅ | ✅ | indiquer aussi `couleur` |
+| Surprise Paris | ✅ | ✅ | |
+| Polène | ✅ | ✅ (stock du sac) | pas de taille à indiquer |
+| Bobbies | ❌ | ❌ | site protégé contre les robots (Cloudflare) |
+| Balzac | ❌ | ❌ | site protégé contre les robots (Cloudflare) |
+| Sézane | ❌ | ❌ | site protégé contre les robots (DataDome) |
+| Comptoir des Cotonniers | ❌ | ❌ | site protégé contre les robots (Akamai) |
+| Uniqlo | ❌ | ❌ | site protégé contre les robots (Akamai) |
+| Madewell | ❌ | ❌ | site protégé contre les robots (Akamai) |
+| Oysho | ❌ | ❌ | site protégé contre les robots (Akamai) |
+
+Pour les sites protégés, le script m'envoie l'alerte ⚠️ au bout de 3 échecs.
+
 ## Comment les prix sont lus
 
-1. Pour les boutiques Shopify, le script lit le JSON du produit, qui donne chaque taille et sa disponibilité.
-2. Sinon, il lit les données schema.org que les sites publient pour Google Shopping.
-3. En dernier recours, il lit la balise meta du prix, qui ne donne pas les tailles.
-
-Certains sites (Uniqlo, Oysho…) bloquent parfois les robots. Dans ce cas, l'alerte ⚠️ me prévient.
+1. Pour les boutiques Shopify (Moon Boot, Polène, Surprise Paris), le script lit le JSON du produit, qui donne chaque taille et sa disponibilité.
+2. Pour Maje et Claudie Pierlot, il lit l'adresse « Product-Variation » du site, qui donne le stock de chaque taille.
+3. Sinon, il lit les données schema.org que les sites publient pour Google Shopping, complétées par la liste des tailles de la page (ba&sh).
+4. En dernier recours, il lit la balise meta du prix, qui ne donne pas les tailles.

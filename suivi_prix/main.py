@@ -36,6 +36,7 @@ def charger_wishlist(chemin: Path = FICHIER_WISHLIST) -> list[dict]:
         # "pointure" est accepté comme synonyme de "taille".
         taille = a.get("taille", a.get("pointure"))
         a["taille"] = str(taille) if taille is not None else None
+        a["couleur"] = str(a["couleur"]) if a.get("couleur") else None
         valides.append(a)
     return valides
 
@@ -44,6 +45,11 @@ def charger_etat(chemin: Path = FICHIER_ETAT) -> dict:
     if chemin.exists():
         return json.loads(chemin.read_text(encoding="utf-8"))
     return {}
+
+
+def critere_taille(article: dict) -> str:
+    """Ce qu'on cherche parmi les tailles du site : la taille, précédée de la couleur si indiquée."""
+    return " ".join(x for x in (article.get("couleur"), article.get("taille")) if x)
 
 
 def euros(montant: float) -> str:
@@ -77,10 +83,16 @@ def decider(article: dict, produit: Produit, etat_article: dict) -> tuple[str | 
     baisse = round((1 - nouveau / reference) * 100)
     taille = article.get("taille")
 
-    if not taille:
+    if not taille and len(produit.tailles) == 1:
+        # Article sans taille (un sac par exemple) : on donne son stock à lui.
+        if next(iter(produit.tailles.values())):
+            titre, ligne_stock = "🔔 Baisse de prix", "✅ Article en stock"
+        else:
+            titre, ligne_stock = "🔔 Baisse de prix + rupture de stock", "❌ Article en rupture de stock"
+    elif not taille:
         titre, ligne_stock = "🔔 Baisse de prix", None
     else:
-        dispo = disponibilite_taille(produit, taille)
+        dispo = disponibilite_taille(produit, critere_taille(article))
         if dispo is True:
             titre, ligne_stock = "🔔 Baisse de prix", f"✅ Taille {taille} en stock"
         elif dispo is False:
@@ -123,7 +135,7 @@ def verifier_tout(essai: bool = False) -> int:
         taille = article.get("taille")
         info_taille = ""
         if taille:
-            dispo = disponibilite_taille(produit, taille)
+            dispo = disponibilite_taille(produit, critere_taille(article))
             info_taille = {True: f", taille {taille} en stock", False: f", taille {taille} en rupture"}.get(
                 dispo, f", taille {taille} : stock inconnu"
             )

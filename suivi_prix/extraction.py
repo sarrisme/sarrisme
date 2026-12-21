@@ -1,8 +1,10 @@
 """Lecture du prix et du stock par taille sur une page produit.
 
-Trois méthodes, essayées dans l'ordre :
+Méthodes, essayées dans l'ordre :
 1. Les boutiques Shopify exposent le produit en JSON (adresse du produit + ".js"),
    avec chaque taille et sa disponibilité. C'est la source la plus fiable.
+   Les sites Salesforce Commerce Cloud (Maje, Claudie Pierlot…) ont une adresse
+   équivalente ("Product-Variation") qui donne le stock de chaque taille.
 2. Les données structurées schema.org (balises <script type="application/ld+json">)
    que la plupart des sites e-commerce publient pour Google Shopping.
 3. En dernier recours, les balises meta "product:price:amount" (prix seul, sans tailles).
@@ -10,10 +12,11 @@ Trois méthodes, essayées dans l'ordre :
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 from dataclasses import dataclass, field
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import requests
 from bs4 import BeautifulSoup
@@ -84,7 +87,9 @@ def lire_disponibilite(valeur) -> bool | None:
 
 
 def _mots(texte: str) -> list[str]:
-    return re.findall(r"[a-z0-9]+(?:[.,/][a-z0-9]+)?", texte.lower().replace("½", ".5"))
+    texte = texte.lower().replace("½", ".5")
+    # "38.5", "38,5" et "1/2" restent d'un bloc ; "noir/38" est coupé en deux mots.
+    return re.findall(r"\d+(?:[.,/]\d+)?|[a-z0-9]+", texte)
 
 
 def correspond_taille(voulue: str, libelle: str) -> bool:
@@ -97,7 +102,9 @@ def correspond_taille(voulue: str, libelle: str) -> bool:
 
 
 def disponibilite_taille(produit: Produit, taille: str) -> bool | None:
-    """True / False si la taille est trouvée, None si on ne peut pas savoir."""
+    """True / False si la taille est trouvée, None si on ne peut pas savoir.
+
+    `taille` peut contenir la couleur ("noir 38") quand le site mélange les deux."""
     trouvees = [dispo for libelle, dispo in produit.tailles.items() if correspond_taille(taille, libelle)]
     if not trouvees:
         return None
@@ -131,6 +138,45 @@ def depuis_shopify(donnees: dict) -> Produit:
     if prix_centimes is None:
         raise ErreurExtraction("prix absent du JSON Shopify")
     return Produit(nom=donnees.get("title"), prix=prix_centimes / 100, tailles=tailles, source="shopify")
+
+
+# ---------------------------------------------------------------------------
+# Méthode 1 bis : sites Salesforce Commerce Cloud (Maje, Claudie Pierlot…)
+# Chaque bouton de taille pointe vers une adresse "Product-Variation" qui renvoie
+# le produit en JSON, avec pour chaque taille l'information "selectable" (commandable).
+# ---------------------------------------------------------------------------
+
+def url_variation_sfcc(html: str, url_page: str) -> str | None:
+    if "demandware" not in html:
+        return None
+    soupe = BeautifulSoup(html, "html.parser")
+    for bouton in soupe.select("[data-href]"):
+        valeur = bouton["data-href"]
+        if "Product-Variation" not in valeur:
+            try:
+                valeur = base64.b64decode(valeur + "=" * (-len(valeur) % 4)).decode("utf-8")
+            except (ValueError, UnicodeDecodeError):
+                continue
+        if "Product-Variation" in valeur:
+            return urljoin(url_page, valeur)
+    return None
+
+
+def depuis_sfcc(donnees: dict) -> Produit:
+    produit = donnees.get("product") or {}
+    prix = produit.get("price") or {}
+    valeur = (prix.get("sales") or {}).get("value")
+    if valeur is None:
+        raise ErreurExtraction("prix absent du JSON Product-Variation")
+    tailles: dict[str, bool] = {}
+    for attribut in produit.get("variationAttributes") or []:
+        if attribut.get("id") != "size":
+            continue
+        for v in attribut.get("values") or []:
+            libelle = v.get("displayValue") or v.get("value")
+            if libelle:
+                tailles[str(libelle)] = bool(v.get("selectable"))
+    return Produit(nom=produit.get("productName"), prix=float(valeur), tailles=tailles, source="sfcc")
 
 
 # ---------------------------------------------------------------------------
@@ -268,10 +314,25 @@ def depuis_meta(html: str) -> Produit | None:
 # Point d'entrée
 # ---------------------------------------------------------------------------
 
+def tailles_html(html: str) -> dict[str, bool]:
+    """Liste des tailles affichée dans la page (ba&sh) : la classe "noStock" marque une taille épuisée."""
+    soupe = BeautifulSoup(html, "html.parser")
+    tailles: dict[str, bool] = {}
+    for li in soupe.select("#pdp-sizes li.Product-sizesItem, .js-Product-sizes li.Product-sizesItem"):
+        libelle = li.get("data-input-value") or li.get_text(" ", strip=True).replace("Épuisé", "").strip()
+        if libelle:
+            tailles[str(libelle)] = "noStock" not in (li.get("class") or [])
+    return tailles
+
+
 def analyser_html(html: str) -> Produit:
     produit = depuis_jsonld(html) or depuis_meta(html)
     if produit is None:
         raise ErreurExtraction("aucun prix trouvé dans la page")
+    tailles = tailles_html(html)
+    if tailles:
+        produit.tailles = tailles
+        produit.source += "+page"
     return produit
 
 
@@ -289,5 +350,14 @@ def lire_produit(url: str, session: requests.Session | None = None) -> Produit:
                 return depuis_shopify(r.json())
         except (requests.RequestException, ValueError, ErreurExtraction):
             pass  # on retombe sur les autres méthodes
+
+    url_variation = url_variation_sfcc(html, reponse.url)
+    if url_variation:
+        try:
+            r = session.get(url_variation, headers={**EN_TETES, "X-Requested-With": "XMLHttpRequest"}, timeout=30)
+            if r.status_code == 200:
+                return depuis_sfcc(r.json())
+        except (requests.RequestException, ValueError, ErreurExtraction):
+            pass
 
     return analyser_html(html)

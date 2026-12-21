@@ -4,6 +4,8 @@
 #   url    : le lien de la page produit (obligatoire)
 #   prix   : le prix actuel au moment où vous l'ajoutez (obligatoire)
 #   taille : votre taille ou pointure, telle qu'écrite sur le site (facultatif)
+#   couleur: la couleur voulue, telle qu'écrite sur le site (facultatif, utile quand
+#            la page propose plusieurs couleurs, comme chez Moon Boot)
 #   nom    : un nom pour vous y retrouver (facultatif)
 #
 # Vous êtes alertée dès que le prix passe sous le prix indiqué, puis à chaque nouvelle baisse.

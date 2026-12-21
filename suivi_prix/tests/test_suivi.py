@@ -138,3 +138,58 @@ def test_prix_modifie_dans_la_wishlist():
     nouvel_article = {**ARTICLE, "prix": 180.0}
     message, _ = decider(nouvel_article, Produit(nom="Veste", prix=170.0), etat)
     assert "180,00 € → 170,00 €" in message
+
+
+# --- Sites Salesforce Commerce Cloud et couleurs -----------------------------
+
+def test_sfcc():
+    import base64
+    from suivi_prix.extraction import depuis_sfcc, url_variation_sfcc
+
+    adresse = "https://fr.exemple.com/on/demandware.store/Sites-X/fr_FR/Product-Variation?pid=ABC"
+    html = f'<html>demandware<button data-href="{base64.b64encode(adresse.encode()).decode()}">36</button></html>'
+    assert url_variation_sfcc(html, "https://fr.exemple.com/p/abc.html") == adresse
+
+    produit = depuis_sfcc({"product": {
+        "productName": "Manteau",
+        "price": {"sales": {"value": 475}},
+        "variationAttributes": [
+            {"id": "color", "values": [{"displayValue": "Noir", "selectable": True}]},
+            {"id": "size", "values": [
+                {"displayValue": "36", "selectable": True},
+                {"displayValue": "38", "selectable": False},
+            ]},
+        ],
+    }})
+    assert produit.prix == 475.0
+    assert disponibilite_taille(produit, "36") is True
+    assert disponibilite_taille(produit, "38") is False
+
+
+def test_couleur_et_taille():
+    produit = Produit(nom="Boots", prix=360.0, tailles={
+        "BLACK/OFF WHITE / 38": False,
+        "GREY / 38": True,
+    })
+    assert disponibilite_taille(produit, "38") is True  # au moins une couleur en stock
+    assert disponibilite_taille(produit, "black 38") is False
+    assert disponibilite_taille(produit, "grey 38") is True
+
+
+def test_article_sans_taille_en_rupture():
+    article = {"url": "https://exemple.com/sac", "prix": 480.0, "taille": None, "nom": "Sac"}
+    message, _ = decider(article, Produit(nom="Sac", prix=400.0, tailles={"Default Title": False}), {})
+    assert message.startswith("🔔 Baisse de prix + rupture de stock")
+    assert "❌ Article en rupture de stock" in message
+
+
+def test_liste_tailles_dans_la_page():
+    html = page({"@type": "Product", "name": "Chelsea boots", "offers": {"price": "395", "availability": "InStock"}})
+    html = html.replace("<body></body>", """<body><div id="pdp-sizes"><ul>
+        <li class="Product-variationsItem Product-sizesItem selectable" data-input-value="39">39</li>
+        <li class="Product-variationsItem Product-sizesItem selectable noStock" data-input-value="40">40 Épuisé</li>
+    </ul></div></body>""")
+    produit = analyser_html(html)
+    assert produit.prix == 395.0
+    assert disponibilite_taille(produit, "39") is True
+    assert disponibilite_taille(produit, "40") is False
