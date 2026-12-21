@@ -1,0 +1,19 @@
+# Ma wishlist à surveiller
+#
+# Pour chaque article :
+#   url    : le lien de la page produit (obligatoire)
+#   prix   : le prix actuel au moment où vous l'ajoutez (obligatoire)
+#   taille : votre taille ou pointure, telle qu'écrite sur le site (facultatif)
+#   nom    : un nom pour vous y retrouver (facultatif)
+#
+# Vous êtes alertée dès que le prix passe sous le prix indiqué, puis à chaque nouvelle baisse.
+# Si la taille est en rupture au moment de la baisse, l'alerte le signale.
+#
+# Exemple (retirez le # devant chaque ligne pour l'activer) :
+#
+#  - url: https://www.exemple.com/produit/veste-en-laine
+#    prix: 249
+#    taille: "38"
+#    nom: Veste en laine
+
+articles:
