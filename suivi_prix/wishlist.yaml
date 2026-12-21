@@ -11,6 +11,9 @@
 # Vous êtes alertée dès que le prix passe sous le prix indiqué, puis à chaque nouvelle baisse.
 # Si la taille est en rupture au moment de la baisse, l'alerte le signale.
 #
+# Sites compatibles : Maje (fr.maje.com), Claudie Pierlot (fr.claudiepierlot.com),
+# ba&sh (ba-sh.com/fr/fr), Moon Boot, Surprise Paris, Polène, Trench & Coat.
+#
 # Exemple (retirez le # devant chaque ligne pour l'activer) :
 #
 #  - url: https://www.exemple.com/produit/veste-en-laine
